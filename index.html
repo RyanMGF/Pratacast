@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seleção POD PRATA 2026 - Interface de Comando</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Orbitron (Títulos) e Rajdhani (UI de Jogos/Tech) -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        rajdhani: ['Rajdhani', 'sans-serif'],
+                    },
+                    colors: {
+                        prata: {
+                            bg: '#030712', // Background ultra dark
+                            accent: '#ffffff', // Branco (Solicitado)
+                            accentHover: '#e5e5e5',
+                        },
+                        role: {
+                            white: '#ffffff',
+                            silver: '#c0c0c0',
+                            gray: '#9ca3af',
+                            darkgray: '#4b5563',
+                            base: '#1f2937'
+                        }
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #030712;
+            color: white;
+            overflow-x: hidden;
+            /* overflow-y removido para permitir scroll livre nas telas */
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        /* Efeito de Scanlines de Monitor CRT antigo/Cyberpunk */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* Ocultar/Mostrar Telas com Animação */
+        .screen {
+            display: none;
+            width: 100%;
+            min-height: 100vh;
+            z-index: 10;
+        }
+
+        .screen.active {
+            display: flex;
+            animation: fadeInScale 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes fadeInScale {
+            0% { opacity: 0; transform: scale(0.95); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* Responsividade do Palco 3D para telas menores */
+        @media (max-width: 1024px) {
+            .stage-container { transform: scale(0.8); }
+        }
+        @media (max-width: 768px) {
+            .stage-container { transform: scale(0.75); margin-top: 5vh; }
+        }
+        @media (max-width: 480px) {
+            .stage-container { transform: scale(0.52); margin-top: 10vh; }
+        }
+
+        /* ----- TILT CARDS 3D ----- */
+        .tilt-card {
+            transform-style: preserve-3d;
+            transform: perspective(1000px);
+            transition: transform 0.1s;
+        }
+        .tilt-content {
+            transform: translateZ(30px); /* Pula para fora do card */
+        }
+
+        /* ----- PALCO 3D (A MESA) ----- */
+        .stage-container {
+            perspective: 1200px;
+            width: 100%;
+            height: 60vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 5vh;
+        }
+
+        .stage-floor {
+            width: 800px;
+            height: 600px;
+            position: relative;
+            transform-style: preserve-3d;
+            /* Rotação principal que cria o efeito 3D Isométrico */
+            transform: rotateX(30deg) translateY(-20px);
+            transition: all 1s ease-in-out;
+            /* Grid no chão */
+            background: 
+                linear-gradient(rgba(255, 255, 255, 0.05) 2px, transparent 2px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.05) 2px, transparent 2px);
+            background-size: 50px 50px;
+            box-shadow: 0 0 150px inset rgba(3, 7, 18, 1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+        }
+
+        /* A "Mesa" central no chão */
+        .stage-table {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            height: 200px;
+            border-radius: 100px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            background: rgba(15, 23, 42, 0.8);
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(255,255,255,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ----- HOLOGRAMAS (PERSONAGENS) ----- */
+        .pedestal {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            transform-style: preserve-3d;
+            /* Posições dinâmicas aplicadas via JS */
+        }
+
+        /* A base que fica no chão */
+        .pedestal-base {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 3px dashed rgba(255, 255, 255, 0.3);
+            position: absolute;
+            animation: spin 10s linear infinite;
+        }
+
+        /* O Holograma que "fica de pé" (contra-rotaciona o chão) */
+        .hologram-avatar {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            /* rotateX(-30deg) anula os 30deg do chão, fazendo o elemento ficar de pé pra câmera */
+            transform: translate(-50%, 0) rotateX(-30deg);
+            transform-origin: bottom center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.2));
+            z-index: 50;
+            padding: 40px; /* Aumenta a área clicável significativamente */
+            margin-bottom: -40px; /* Compensa o padding para não sair do lugar */
+            backface-visibility: hidden; /* Melhora a renderização do texto */
+        }
+
+        .hologram-avatar:hover {
+            transform: translate(-50%, -20px) rotateX(-30deg) scale(1.2);
+            z-index: 60;
+        }
+
+        /* Animação de flutuação para o avatar */
+        .avatar-model {
+            position: relative;
+            animation: float-hologram 3s ease-in-out infinite;
+        }
+
+        @keyframes float-hologram {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes pulse-neon {
+            0%, 100% { opacity: 1; filter: brightness(1); }
+            50% { opacity: 0.8; filter: brightness(1.3); }
+        }
+
+        /* HUD Lines */
+        .hud-line {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.2);
+            z-index: 1;
+        }
+
+        /* Glitch Text Effect */
+        .glitch-text {
+            position: relative;
+        }
+        .glitch-text::before, .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.8;
+        }
+        .glitch-text::before {
+            left: 2px;
+            text-shadow: -1px 0 red;
+            animation: glitch-anim-1 2s infinite linear alternate-reverse;
+        }
+        .glitch-text::after {
+            left: -2px;
+            text-shadow: -1px 0 blue;
+            animation: glitch-anim-2 3s infinite linear alternate-reverse;
+        }
+        
+        @keyframes glitch-anim-1 {
+            0% { clip: rect(20px, 9999px, 85px, 0); }
+            20% { clip: rect(92px, 9999px, 14px, 0); }
+            40% { clip: rect(43px, 9999px, 65px, 0); }
+            60% { clip: rect(10px, 9999px, 99px, 0); }
+            80% { clip: rect(74px, 9999px, 33px, 0); }
+            100% { clip: rect(55px, 9999px, 4px, 0); }
+        }
+        @keyframes glitch-anim-2 {
+            0% { clip: rect(12px, 9999px, 59px, 0); }
+            20% { clip: rect(86px, 9999px, 21px, 0); }
+            40% { clip: rect(31px, 9999px, 84px, 0); }
+            60% { clip: rect(69px, 9999px, 42px, 0); }
+            80% { clip: rect(9px, 9999px, 78px, 0); }
+            100% { clip: rect(48px, 9999px, 15px, 0); }
+        }
+
+        /* Animação de entrada dos avatares */
+        @keyframes hologram-rise {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, 30px) rotateX(-30deg) scale(0.5);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, 0) rotateX(-30deg) scale(1);
+            }
+        }
+
+        /* Partículas de efeito ao surgir */
+        .particle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            background: currentColor;
+            border-radius: 50%;
+            box-shadow: 0 0 6px currentColor;
+            pointer-events: none;
+            z-index: 100;
+        }
+        @keyframes particle-pop {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0); opacity: 0; }
+        }
+
+        /* Pulso do Avatar após entrada */
+        @keyframes avatar-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4); filter: brightness(1.5) drop-shadow(0 0 15px currentColor); }
+            100% { transform: scale(1); }
+        }
+
+        /* Contador Flutuante */
+        .floating-counter {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            /* translate(-50%, -250px) levanta o contador bem acima da mesa */
+            transform: translate(-50%, -250px) rotateX(-30deg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 45;
+            pointer-events: none;
+            text-shadow: 0 0 20px currentColor;
+        }
+
+        /* Anel de Carregamento ao redor do contador */
+        .loading-ring {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            width: 140px;
+            height: 140px;
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            border-top: 2px solid currentColor;
+            border-right: 2px solid transparent;
+            border-radius: 50%;
+            animation: spin-ring 2s linear infinite;
+            z-index: -1;
+            filter: drop-shadow(0 0 5px currentColor);
+        }
+        @keyframes spin-ring {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="font-rajdhani flex flex-col items-center justify-center min-h-screen relative">
+
+    <!-- HUD Elements (Bordas estilo Sci-Fi) -->
+    <div class="hud-line h-1 w-32 top-8 left-8"></div>
+    <div class="hud-line w-1 h-32 top-8 left-8"></div>
+    <div class="hud-line h-1 w-32 bottom-8 right-8"></div>
+    <div class="hud-line w-1 h-32 bottom-8 right-8"></div>
+
+    <!-- Header UI -->
+    <header class="absolute top-0 w-full p-6 z-50 flex justify-between items-start pointer-events-none">
+        <div class="flex items-center gap-4 pointer-events-auto cursor-pointer" onclick="navigate('home')">
+            <img src="watermark.png" alt="Logo" class="w-14 h-14 rounded-full border border-prata-accent object-cover opacity-80 hover:opacity-100 transition-opacity">
+            <div>
+                <h1 class="font-orbitron font-bold text-2xl tracking-widest text-white glitch-text" data-text="PODPRATA">PODPRATA</h1>
+                <p class="text-prata-accent text-xs tracking-[0.2em] uppercase">Sistema de Seleção .26</p>
+            </div>
+        </div>
+        <div class="text-right pointer-events-auto hidden md:block">
+            <p class="text-gray-400 text-sm font-orbitron">STATUS: <span class="text-green-500 animate-pulse">ONLINE</span></p>
+            <p class="text-gray-500 text-xs">ECIT Dr. Elpídio de Almeida</p>
+        </div>
+    </header>
+
+    <!-- TELA 1: HOME (Press Start) -->
+    <main id="home" class="screen active flex-col items-center justify-center w-full h-full bg-[url('banner.jpg')] bg-cover bg-center bg-no-repeat relative">
+        <!-- Overlay escuro para a imagem -->
+        <div class="absolute inset-0 bg-black bg-opacity-80 backdrop-blur-sm z-0"></div>
+        
+        <div class="relative z-10 text-center flex flex-col items-center">
+            <!-- Logo em Destaque -->
+            <img src="watermark.png" alt="PrataCast Logo" class="w-48 h-48 mb-6 object-contain drop-shadow-[0_0_25px_rgba(255,255,255,0.3)] animate-float-hologram">
+            
+            <h2 class="font-orbitron text-5xl md:text-7xl font-black text-white mb-2 tracking-wider">
+                PROJETO <span class="text-prata-accent">PRATACAST</span>
+            </h2>
+            <p class="text-xl text-gray-400 mb-12 tracking-widest font-light">RECRUTAMENTO DE EQUIPE // 17 VAGAS</p>
+
+            <button onclick="navigate('corridor')" class="group relative px-8 py-4 bg-transparent overflow-hidden">
+                <div class="absolute inset-0 border-2 border-prata-accent"></div>
+                <div class="absolute inset-0 bg-prata-accent transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-300"></div>
+                <span class="relative z-10 font-orbitron font-bold text-xl tracking-[0.1em] text-prata-accent group-hover:text-black transition-colors duration-300 flex items-center gap-3">
+                    INICIAR SELEÇÃO <i class="fas fa-play text-sm"></i>
+                </span>
+            </button>
+        </div>
+    </main>
+
+    <!-- TELA 2: SELEÇÃO DE CLASSE (Corredor 3D) -->
+    <main id="corridor" class="screen flex-col items-center justify-center w-full h-full p-8 relative">
+        <div class="absolute top-24 w-full text-center z-20">
+            <h2 class="font-orbitron text-3xl text-white tracking-[0.2em] mb-2">SELECIONE SUA CLASSE</h2>
+            <p class="text-gray-400 text-sm">Escolha uma área de atuação para visualizar a mesa de operação.</p>
+        </div>
+
+        <button onclick="navigate('home')" class="absolute top-28 left-8 text-gray-500 hover:text-white transition-colors z-30 font-orbitron text-sm flex items-center gap-2">
+            <i class="fas fa-angle-left"></i> VOLTAR
+        </button>
+
+        <!-- Container Flex para os Cards -->
+        <div class="flex flex-wrap justify-center gap-8 mt-16 w-full max-w-7xl z-10" id="classes-grid">
+            <!-- Gerado via JS -->
+        </div>
+    </main>
+
+    <!-- TELA 3: O PALCO 3D (A Mesa de Operação) -->
+    <main id="room" class="screen flex-col items-center justify-start w-full h-full relative overflow-hidden bg-gray-950">
+        
+        <div class="absolute top-24 w-full px-8 z-30 flex justify-between items-end">
+            <button onclick="navigate('corridor')" class="text-gray-500 hover:text-white transition-colors font-orbitron text-sm flex items-center gap-2">
+                <i class="fas fa-angle-left"></i> SELEÇÃO DE CLASSES
+            </button>
+            <div class="text-right">
+                <h2 id="room-title" class="font-orbitron text-4xl text-white tracking-[0.1em] drop-shadow-[0_0_10px_rgba(255,255,255,0.5)] uppercase">Sala</h2>
+                <p id="room-desc" class="text-gray-400 text-sm max-w-md ml-auto mt-2">Descrição da sala.</p>
+            </div>
+        </div>
+
+        <!-- CENA 3D -->
+        <div class="stage-container">
+            <!-- Chão com grid rotacionado -->
+            <div class="stage-floor" id="stage-floor">
+                
+                <!-- Mesa Central -->
+                <div class="stage-table" id="stage-table">
+                    <div class="w-full h-full rounded-full flex items-center justify-center relative">
+                        <div id="cyber-table-ring" class="absolute inset-0 rounded-full border-2 border-dashed border-gray-600 animate-[spin_20s_linear_infinite]"></div>
+                        <i class="fas fa-podcast text-4xl text-gray-600 opacity-50"></i>
+                    </div>
+                </div>
+
+                <!-- Contador de Vagas Flutuante -->
+                <div id="vacancy-counter" class="floating-counter opacity-0 transition-opacity duration-500">
+                    <div class="loading-ring"></div>
+                    <span id="counter-value" class="font-orbitron font-bold text-6xl">00</span>
+                    <span class="text-[10px] uppercase tracking-[0.3em] bg-gray-900 px-2 border border-gray-700 rounded mt-1 text-gray-400">Vagas Totais</span>
+                </div>
+
+                <!-- Coordenador (Posição Fixa no topo da mesa) -->
+                <div class="pedestal" style="top: 5%; left: 50%; transform: translate(-50%, 0);">
+                    <div class="pedestal-base border-gray-500"></div>
+                    <div id="coordenador-avatar" class="hologram-avatar text-gray-400 cursor-default hover:transform-none pointer-events-none">
+                        <div class="avatar-model flex flex-col items-center">
+                            <i class="fas fa-user-tie text-5xl drop-shadow-[0_0_15px_rgba(156,163,175,0.8)] mb-2"></i>
+                            <span class="font-orbitron text-xs bg-gray-800 px-2 py-1 rounded border border-gray-600">COORDENADOR</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vagas Dinâmicas geradas no JS entram aqui -->
+                <div id="vacancies-3d-container"></div>
+
+            </div>
+        </div>
+
+        <div class="absolute bottom-10 w-full text-center z-20 pointer-events-none">
+            <p class="text-prata-accent text-sm font-orbitron animate-pulse"><i class="fas fa-crosshairs mr-2"></i> CLIQUE EM UM HOLOGRAMA PARA SE INSCREVER</p>
+        </div>
+    </main>
+
+    <!-- OVERLAY DE INSCRIÇÃO (Modal Sci-Fi) -->
+    <div id="apply-modal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-gray-950 bg-opacity-90 backdrop-blur-md">
+        <div class="w-full max-w-lg border border-gray-700 bg-gray-900 bg-opacity-80 p-1 relative transform scale-95 opacity-0 transition-all duration-300" id="modal-content">
+            <!-- Borda Decorativa -->
+            <div class="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-prata-accent"></div>
+            <div class="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-prata-accent"></div>
+            <div class="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-prata-accent"></div>
+            <div class="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-prata-accent"></div>
+
+            <div class="p-8 relative z-10">
+                <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-500 hover:text-white transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+                
+                <div class="flex items-center gap-4 mb-6 border-b border-gray-700 pb-4">
+                    <div class="w-16 h-16 rounded flex items-center justify-center text-3xl bg-gray-800 border" id="modal-icon-container">
+                        <i id="modal-icon" class="fas fa-user text-white"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-prata-accent font-orbitron tracking-widest uppercase">Vaga Selecionada</p>
+                        <h3 id="modal-title" class="font-orbitron font-bold text-2xl text-white uppercase">Nome da Vaga</h3>
+                    </div>
+                </div>
+                
+                <div class="space-y-6 mb-8 text-sm">
+                    <div>
+                        <p class="text-gray-500 font-bold mb-1 uppercase text-xs tracking-wider">Míssão Principal:</p>
+                        <p id="modal-role-desc" class="text-gray-300 border-l-2 border-gray-600 pl-3">Descrição</p>
+                    </div>
+                    <div class="bg-gray-800 p-4 border border-gray-700 rounded relative overflow-hidden group">
+                        <!-- Luz de fundo do requisito -->
+                        <div id="modal-req-glow" class="absolute inset-0 opacity-10 transition-opacity group-hover:opacity-20"></div>
+                        <p class="text-gray-500 font-bold mb-1 uppercase text-xs tracking-wider relative z-10"><i class="fas fa-exclamation-triangle mr-1"></i> Requisito do Edital:</p>
+                        <p id="modal-req" class="font-bold text-white text-lg relative z-10 font-orbitron tracking-widest">Documento</p>
+                        <p id="modal-req-detail" class="text-gray-400 mt-2 relative z-10">Detalhes</p>
+                    </div>
+                </div>
+
+                <!-- LINK DO GOOGLE FORMS AQUI -->
+                <a href="https://forms.gle/SEU_LINK_DO_FORMS_AQUI" target="_blank" onclick="closeModal()" class="w-full block text-center font-orbitron font-bold tracking-[0.2em] text-black py-4 bg-prata-accent hover:bg-white transition-colors duration-300">
+                    ACESSAR FORMULÁRIO <i class="fas fa-external-link-alt ml-2 text-sm"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados Estruturados das Classes (Vagas)
+        const rolesData = {
+            'apresentacao': {
+                title: 'Apresentação',
+                vacancies: 4,
+                icon: 'fa-microphone-lines',
+                avatarIcon: 'fa-user-tie', // Ícone do boneco 3D
+                color: 'white',
+                colorHex: '#ffffff',
+                desc: 'A voz e o rosto do PrataCast. Conduza entrevistas, faça a mediação dos debates e interaja diretamente com nossos convidados especiais.',
+                req: 'VÍDEO (Até 1 min)',
+                reqDetail: 'Grave um vídeo curto se apresentando e mostrando sua desenvoltura (substitui a carta de intenção).'
+            },
+            'roteiro': {
+                title: 'Roteiro & Conteúdo',
+                vacancies: 4,
+                icon: 'fa-pen-nib',
+                avatarIcon: 'fa-user-astronaut',
+                color: 'silver',
+                colorHex: '#d1d5db',
+                desc: 'A mente estratégica. Pesquise temas, elabore pautas inteligentes e estruture os episódios para garantir uma narrativa envolvente.',
+                req: 'CARTA DE INTENÇÃO',
+                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.'
+            },
+            'audiovisual': {
+                title: 'Audiovisual & Técnica',
+                vacancies: 5,
+                icon: 'fa-camera',
+                avatarIcon: 'fa-user-gear',
+                color: 'gray',
+                colorHex: '#9ca3af',
+                desc: 'O domínio da máquina. Opere câmeras, microfones, mesas de som e realize edições para entregar excelência técnica.',
+                req: 'CARTA DE INTENÇÃO',
+                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.'
+            },
+            'comunicacao': {
+                title: 'Comunicação',
+                vacancies: 4,
+                icon: 'fa-hashtag',
+                avatarIcon: 'fa-user-ninja',
+                color: 'darkgray',
+                colorHex: '#6b7280',
+                desc: 'Os arautos do projeto. Crie artes, gerencie as redes sociais (Instagram/TikTok) e amplie o alcance do podcast na comunidade.',
+                req: 'CARTA DE INTENÇÃO',
+                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.'
+            }
+        };
+
+        let currentActiveRole = null;
+
+        // Controle de Navegação de Telas
+        function navigate(screenId) {
+            document.querySelectorAll('.screen').forEach(s => {
+                s.classList.remove('active');
+            });
+            setTimeout(() => {
+                document.getElementById(screenId).classList.add('active');
+                window.scrollTo(0, 0); // Volta para o topo automaticamente ao trocar de tela
+            }, 50);
+        }
+
+        // Gera os Cards de Escolha de Classe com efeito de Tilt 3D
+        function renderClasses() {
+            const grid = document.getElementById('classes-grid');
+            grid.innerHTML = '';
+
+            for (const [id, data] of Object.entries(rolesData)) {
+                // Tailwind dynamic classes need to be careful, using style for dynamic colors is safer
+                const card = document.createElement('div');
+                card.className = `tilt-card w-72 h-96 relative cursor-pointer group`;
+                card.onclick = () => open3DRoom(id);
+                
+                card.innerHTML = `
+                    <div class="absolute inset-0 bg-gray-900 border border-gray-700 rounded-lg transform transition-transform duration-300 group-hover:scale-105" style="box-shadow: 0 0 20px rgba(0,0,0,0.5); border-color: ${data.colorHex}40;">
+                        <!-- Glow effect no hover -->
+                        <div class="absolute inset-0 opacity-0 group-hover:opacity-20 transition-opacity duration-300 rounded-lg" style="background: radial-gradient(circle at center, ${data.colorHex}, transparent);"></div>
+                        
+                        <div class="tilt-content h-full flex flex-col items-center justify-center p-6 text-center z-10 relative pointer-events-none">
+                            <div class="w-20 h-20 rounded-full flex items-center justify-center mb-6 text-4xl shadow-lg transition-all duration-300 group-hover:shadow-[0_0_30px_${data.colorHex}]" style="background-color: rgba(15,23,42,0.8); border: 2px solid ${data.colorHex}; color: ${data.colorHex};">
+                                <i class="fas ${data.icon}"></i>
+                            </div>
+                            <h3 class="font-orbitron font-bold text-xl uppercase tracking-wider text-white mb-2">${data.title}</h3>
+                            <div class="text-xs font-bold px-3 py-1 rounded bg-gray-800 mb-4" style="color: ${data.colorHex}; border: 1px solid ${data.colorHex}50;">
+                                ${data.vacancies} VAGAS ABERTAS
+                            </div>
+                            <p class="text-sm text-gray-400 line-clamp-3 leading-relaxed">${data.desc}</p>
+                        </div>
+                    </div>
+                `;
+
+                // Efeito de Tilt via Mousemove
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = ((y - centerY) / centerY) * -15; // Max 15deg
+                    const rotateY = ((x - centerX) / centerX) * 15;
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg)`;
+                });
+
+                grid.appendChild(card);
+            }
+        }
+
+        // Abre a Mesa de Operação em 2.5D
+        function open3DRoom(roleId) {
+            currentActiveRole = roleId;
+            const data = rolesData[roleId];
+            
+            document.getElementById('room-title').textContent = data.title;
+            document.getElementById('room-title').style.color = data.colorHex;
+            document.getElementById('room-desc').textContent = data.desc;
+            
+            // Ajusta a cor da mesa e brilhos
+            const table = document.getElementById('stage-table');
+            table.style.borderColor = `${data.colorHex}50`;
+            table.style.boxShadow = `0 0 50px rgba(0,0,0,0.9), inset 0 0 40px ${data.colorHex}20, 0 20px 60px rgba(0,0,0,0.8)`;
+
+            const ring = document.getElementById('cyber-table-ring');
+            ring.style.borderColor = `${data.colorHex}50`;
+
+            const coord = document.getElementById('coordenador-avatar');
+            coord.style.color = data.colorHex;
+
+            // Configurar e Animar o Contador Central
+            const counterContainer = document.getElementById('vacancy-counter');
+            const counterValue = document.getElementById('counter-value');
+            
+            counterContainer.style.color = data.colorHex;
+            counterContainer.classList.remove('opacity-0');
+            
+            // Lógica de contagem animada
+            let currentCount = 0;
+            const targetCount = data.vacancies;
+            counterValue.textContent = "00";
+            
+            const interval = setInterval(() => {
+                currentCount++;
+                counterValue.textContent = currentCount < 10 ? `0${currentCount}` : currentCount;
+                if (currentCount >= targetCount) {
+                    clearInterval(interval);
+                }
+            }, 150); // Velocidade da contagem
+
+            // Gerar Avatares Holográficos em volta da mesa
+            const container = document.getElementById('vacancies-3d-container');
+            container.innerHTML = '';
+
+            const total = data.vacancies;
+            
+            // Arco desenhado na parte inferior da mesa (18 graus até 162 graus)
+            const startAngle = Math.PI * 0.1;
+            const endAngle = Math.PI * 0.9;
+            const angleStep = total > 1 ? (endAngle - startAngle) / (total - 1) : 0;
+
+            for (let i = 0; i < total; i++) {
+                let angle = total === 1 ? Math.PI/2 : startAngle + (i * angleStep);
+                
+                // Distribuição em percentagem (Garante que se adapta a ecrãs de telemóveis perfeitamente)
+                let leftPercent = 50 + (Math.cos(angle) * 45); // X Raio: 45%
+                let topPercent = 50 + (Math.sin(angle) * 45);  // Y Raio: 45%
+
+                const avatarDiv = document.createElement('div');
+                // Adicionado pointer-events-auto e z-index alto para garantir o clique
+                avatarDiv.className = 'hologram-avatar group pointer-events-auto cursor-pointer';
+                avatarDiv.style.left = `${leftPercent}%`;
+                avatarDiv.style.top = `${topPercent}%`;
+                avatarDiv.style.color = data.colorHex;
+                avatarDiv.style.zIndex = '100'; 
+                
+                // Animação de entrada (surgindo do chão)
+                avatarDiv.style.opacity = '0';
+                avatarDiv.style.animation = `hologram-rise 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards ${i * 0.15}s`;
+                avatarDiv.addEventListener('animationend', () => {
+                    avatarDiv.style.animation = 'none';
+                    avatarDiv.style.opacity = '1';
+
+                    // Gerar explosão de partículas
+                    const particleCount = 12;
+                    for (let p = 0; p < particleCount; p++) {
+                        const particle = document.createElement('div');
+                        particle.classList.add('particle');
+                        // Ângulo aleatório e distância para explosão
+                        const angle = (p / particleCount) * 360;
+                        const velocity = 40 + Math.random() * 30; // Distância da explosão
+                        const tx = Math.cos(angle * Math.PI / 180) * velocity;
+                        const ty = Math.sin(angle * Math.PI / 180) * velocity;
+                        
+                        particle.style.setProperty('--tx', `${tx}px`);
+                        particle.style.setProperty('--ty', `${ty}px`);
+                        particle.style.animation = `particle-pop 0.6s ease-out forwards`;
+                        
+                        // Herda a cor do avatar
+                        particle.style.color = data.colorHex;
+                        
+                        avatarDiv.appendChild(particle);
+                        
+                        // Limpa o DOM após a animação
+                        setTimeout(() => particle.remove(), 600);
+                    }
+
+                    // Efeito de "Batida" (Pulse) após as partículas
+                    setTimeout(() => {
+                        const mainIcon = avatarDiv.querySelector('.avatar-model > i');
+                        if (mainIcon) {
+                            mainIcon.style.animation = 'avatar-pulse 0.4s ease-out';
+                            // Remove a animação ao terminar para limpar o estilo inline
+                            mainIcon.addEventListener('animationend', () => mainIcon.style.animation = '', { once: true });
+                        }
+                    }, 600);
+                });
+
+                avatarDiv.onclick = () => openModal(roleId, i+1);
+
+                avatarDiv.innerHTML = `
+                    <div class="avatar-model flex flex-col items-center">
+                        <i class="fas ${data.avatarIcon} text-6xl drop-shadow-[0_0_20px_${data.colorHex}] opacity-80 group-hover:opacity-100 relative">
+                            <i class="fas ${data.icon} absolute -bottom-2 -right-2 text-2xl text-white bg-gray-900 rounded-full p-1 border border-current"></i>
+                        </i>
+                        <div class="mt-4 font-orbitron font-bold text-xs bg-gray-900 border px-3 py-1 rounded" style="border-color: ${data.colorHex}; box-shadow: 0 0 10px ${data.colorHex}40;">
+                            VAGA 0${i+1}
+                        </div>
+                    </div>
+                    <div class="hologram-base opacity-50 group-hover:opacity-100 transition-opacity"></div>
+                `;
+                container.appendChild(avatarDiv);
+            }
+
+            navigate('room');
+        }
+
+        // Abre o Modal com os requisitos específicos
+        function openModal(roleId, vagaNumber) {
+            const data = rolesData[roleId];
+            
+            document.getElementById('modal-title').textContent = `${data.title} - 0${vagaNumber}`;
+            document.getElementById('modal-title').style.color = data.colorHex;
+            
+            const iconContainer = document.getElementById('modal-icon-container');
+            iconContainer.style.borderColor = data.colorHex;
+            iconContainer.style.boxShadow = `0 0 15px ${data.colorHex}40 inset`;
+            document.getElementById('modal-icon').className = `fas ${data.avatarIcon}`;
+            document.getElementById('modal-icon').style.color = data.colorHex;
+            
+            document.getElementById('modal-role-desc').textContent = data.desc;
+            
+            const reqElement = document.getElementById('modal-req');
+            reqElement.textContent = data.req;
+            reqElement.style.color = data.req.includes('VÍDEO') ? '#ef4444' : data.colorHex; // Destaca vídeo em vermelho se preferir, ou usa cor da classe
+            
+            document.getElementById('modal-req-detail').textContent = data.reqDetail;
+            document.getElementById('modal-req-glow').style.backgroundColor = data.colorHex;
+
+            const modal = document.getElementById('apply-modal');
+            const content = document.getElementById('modal-content');
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Animação de entrada
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        // Fecha o Modal
+        function closeModal() {
+            const modal = document.getElementById('apply-modal');
+            const content = document.getElementById('modal-content');
+            
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // O evento de Movimento de rato (parallax) na sala inteira foi removido 
+        // para garantir que os cliques funcionam com 100% de precisão nos avatares.
+
+        // Inicializa gerando as classes
+        document.addEventListener('DOMContentLoaded', () => {
+            renderClasses();
+        });
+    </script>
+</body>
+</html>
