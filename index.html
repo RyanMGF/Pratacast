@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Seleção POD PRATA 2026 - Interface de Comando</title>
+    <!-- Otimização: Pré-carregamento de imagens críticas para conexões móveis -->
+    <link rel="preload" href="watermark.png" as="image">
+    <link rel="preload" href="banner.jpg" as="image">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome para ícones -->
@@ -45,6 +49,8 @@
             /* overflow-y removido para permitir scroll livre nas telas */
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+            /* Otimização para toque */
+            touch-action: manipulation; 
         }
         
         /* Efeito de Scanlines de Monitor CRT antigo/Cyberpunk */
@@ -85,10 +91,14 @@
             .stage-container { transform: scale(0.8); }
         }
         @media (max-width: 768px) {
-            .stage-container { transform: scale(0.75); margin-top: 5vh; }
+            .stage-container { transform: scale(0.85); margin-top: 5vh; }
+            .stage-floor { width: 100vw !important; } /* Ocupa largura total */
         }
         @media (max-width: 480px) {
-            .stage-container { transform: scale(0.52); margin-top: 10vh; }
+            .stage-container { transform: scale(0.65); margin-top: 15vh; height: 50vh; }
+            .stage-table { width: 280px !important; height: 140px !important; } /* Mesa menor para caber melhor */
+            /* Reduzir sombras pesadas no mobile para performance */
+            .stage-floor { box-shadow: 0 0 50px inset rgba(3, 7, 18, 1) !important; }
         }
 
         /* ----- TILT CARDS 3D ----- */
@@ -99,6 +109,11 @@
         }
         .tilt-content {
             transform: translateZ(30px); /* Pula para fora do card */
+        }
+        
+        /* Remove highlight azul ao tocar em mobile */
+        * {
+            -webkit-tap-highlight-color: transparent;
         }
 
         /* ----- PALCO 3D (A MESA) ----- */
@@ -181,14 +196,19 @@
             transition: all 0.3s ease;
             filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.2));
             z-index: 50;
-            padding: 40px; /* Aumenta a área clicável significativamente */
+            padding: 40px; /* Área de toque generosa */
             margin-bottom: -40px; /* Compensa o padding para não sair do lugar */
             backface-visibility: hidden; /* Melhora a renderização do texto */
+            pointer-events: auto !important; /* Garante o clique em qualquer situação */
+            cursor: pointer !important;
         }
 
-        .hologram-avatar:hover {
-            transform: translate(-50%, -20px) rotateX(-30deg) scale(1.2);
-            z-index: 60;
+        /* Hover apenas em dispositivos que têm mouse (evita bugs de clique no celular) */
+        @media (hover: hover) {
+            .hologram-avatar:hover {
+                transform: translate(-50%, -20px) rotateX(-30deg) scale(1.2);
+                z-index: 60;
+            }
         }
 
         /* Animação de flutuação para o avatar */
@@ -341,7 +361,7 @@
     <div class="hud-line w-1 h-32 bottom-8 right-8"></div>
 
     <!-- Header UI -->
-    <header class="absolute top-0 w-full p-6 z-50 flex justify-between items-start pointer-events-none">
+    <header class="absolute top-0 w-full p-4 md:p-6 z-50 flex justify-between items-start pointer-events-none">
         <div class="flex items-center gap-4 pointer-events-auto cursor-pointer" onclick="navigate('home')">
             <img src="watermark.png" alt="Logo" class="w-14 h-14 rounded-full border border-prata-accent object-cover opacity-80 hover:opacity-100 transition-opacity">
             <div>
@@ -381,7 +401,7 @@
 
     <!-- TELA 2: SELEÇÃO DE CLASSE (Corredor 3D) -->
     <main id="corridor" class="screen flex-col items-center justify-center w-full h-full p-8 relative">
-        <div class="absolute top-24 w-full text-center z-20">
+        <div class="absolute top-24 w-full text-center z-20 px-4">
             <h2 class="font-orbitron text-3xl text-white tracking-[0.2em] mb-2">SELECIONE SUA CLASSE</h2>
             <p class="text-gray-400 text-sm">Escolha uma área de atuação para visualizar a mesa de operação.</p>
         </div>
@@ -399,11 +419,11 @@
     <!-- TELA 3: O PALCO 3D (A Mesa de Operação) -->
     <main id="room" class="screen flex-col items-center justify-start w-full h-full relative overflow-hidden bg-gray-950">
         
-        <div class="absolute top-24 w-full px-8 z-30 flex justify-between items-end">
+        <div class="absolute top-24 w-full px-4 md:px-8 z-30 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
             <button onclick="navigate('corridor')" class="text-gray-500 hover:text-white transition-colors font-orbitron text-sm flex items-center gap-2">
                 <i class="fas fa-angle-left"></i> SELEÇÃO DE CLASSES
             </button>
-            <div class="text-right">
+            <div class="text-left md:text-right w-full md:w-auto">
                 <h2 id="room-title" class="font-orbitron text-4xl text-white tracking-[0.1em] drop-shadow-[0_0_10px_rgba(255,255,255,0.5)] uppercase">Sala</h2>
                 <p id="room-desc" class="text-gray-400 text-sm max-w-md ml-auto mt-2">Descrição da sala.</p>
             </div>
@@ -490,7 +510,7 @@
                 </div>
 
                 <!-- LINK DO GOOGLE FORMS AQUI -->
-                <a href="https://forms.gle/SEU_LINK_DO_FORMS_AQUI" target="_blank" onclick="closeModal()" class="w-full block text-center font-orbitron font-bold tracking-[0.2em] text-black py-4 bg-prata-accent hover:bg-white transition-colors duration-300">
+                <a id="modal-form-btn" href="#" target="_blank" onclick="closeModal()" class="w-full block text-center font-orbitron font-bold tracking-[0.2em] text-black py-4 bg-prata-accent hover:bg-white transition-colors duration-300">
                     ACESSAR FORMULÁRIO <i class="fas fa-external-link-alt ml-2 text-sm"></i>
                 </a>
             </div>
@@ -509,7 +529,8 @@
                 colorHex: '#ffffff',
                 desc: 'A voz e o rosto do PrataCast. Conduza entrevistas, faça a mediação dos debates e interaja diretamente com nossos convidados especiais.',
                 req: 'VÍDEO (Até 1 min)',
-                reqDetail: 'Grave um vídeo curto se apresentando e mostrando sua desenvoltura (substitui a carta de intenção).'
+                reqDetail: 'Grave um vídeo curto se apresentando e mostrando sua desenvoltura (substitui a carta de intenção).',
+                formLink: 'https://forms.gle/SEU_LINK_APRESENTACAO' // Coloque o link do forms aqui
             },
             'roteiro': {
                 title: 'Roteiro & Conteúdo',
@@ -520,7 +541,8 @@
                 colorHex: '#d1d5db',
                 desc: 'A mente estratégica. Pesquise temas, elabore pautas inteligentes e estruture os episódios para garantir uma narrativa envolvente.',
                 req: 'CARTA DE INTENÇÃO',
-                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.'
+                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.',
+                formLink: 'https://forms.gle/SEU_LINK_ROTEIRO'
             },
             'audiovisual': {
                 title: 'Audiovisual & Técnica',
@@ -531,7 +553,8 @@
                 colorHex: '#9ca3af',
                 desc: 'O domínio da máquina. Opere câmeras, microfones, mesas de som e realize edições para entregar excelência técnica.',
                 req: 'CARTA DE INTENÇÃO',
-                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.'
+                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.',
+                formLink: 'https://forms.gle/SEU_LINK_AUDIOVISUAL'
             },
             'comunicacao': {
                 title: 'Comunicação',
@@ -542,7 +565,8 @@
                 colorHex: '#6b7280',
                 desc: 'Os arautos do projeto. Crie artes, gerencie as redes sociais (Instagram/TikTok) e amplie o alcance do podcast na comunidade.',
                 req: 'CARTA DE INTENÇÃO',
-                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.'
+                reqDetail: 'Descreva os motivos para querer esta vaga e sua disponibilidade, conforme item 5.1 do edital.',
+                formLink: 'https://forms.gle/SEU_LINK_COMUNICACAO'
             }
         };
 
@@ -681,7 +705,10 @@
                     avatarDiv.style.opacity = '1';
 
                     // Gerar explosão de partículas
-                    const particleCount = 12;
+                    // Otimização: Reduz partículas em mobile para evitar lag
+                    const isMobile = window.innerWidth < 768;
+                    const particleCount = isMobile ? 6 : 12;
+                    
                     for (let p = 0; p < particleCount; p++) {
                         const particle = document.createElement('div');
                         particle.classList.add('particle');
@@ -755,6 +782,9 @@
             
             document.getElementById('modal-req-detail').textContent = data.reqDetail;
             document.getElementById('modal-req-glow').style.backgroundColor = data.colorHex;
+            
+            // Atualiza o link do botão para o formulário específico da vaga
+            document.getElementById('modal-form-btn').href = data.formLink || 'https://forms.gle/LINK_GERAL';
 
             const modal = document.getElementById('apply-modal');
             const content = document.getElementById('modal-content');
@@ -764,7 +794,7 @@
             
             // Animação de entrada
             setTimeout(() => {
-                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.remove('scale-95', 'opacity-0', 'translate-y-4');
                 content.classList.add('scale-100', 'opacity-100');
             }, 10);
         }
